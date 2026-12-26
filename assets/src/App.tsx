@@ -3,7 +3,7 @@ import { grey } from "@mui/material/colors";
 import { ThemeOptions } from "@mui/material/styles/createTheme";
 import i18next from "i18next";
 import { enqueueSnackbar, MaterialDesignContent, SnackbarProvider } from "notistack";
-import { Suspense, useEffect, useMemo } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Outlet } from "react-router-dom";
 import { useRegisterSW } from "virtual:pwa-register/react";
@@ -14,6 +14,7 @@ import GlobalDialogs from "./component/Dialogs/GlobalDialogs.tsx";
 import { GrowDialogTransition } from "./component/FileManager/Search/SearchPopup.tsx";
 import Warning from "./component/Icons/Warning.tsx";
 import { useAppSelector } from "./redux/hooks.ts";
+import SessionManager from "./session";
 import { applyLiquidIslandOverrides, islandPalette } from "./theme/liquidIslandTheme.ts";
 import { changeThemeColor } from "./util";
 
@@ -110,6 +111,41 @@ const removeI18nCache = () => {
 export const App = () => {
   const theme = useGeneratedTheme();
   const { t } = useTranslation();
+  const [ssoChecked, setSsoChecked] = useState(() => !!SessionManager.currentLoginOrNull());
+
+  useEffect(() => {
+    if (ssoChecked) {
+      return;
+    }
+    let cancelled = false;
+    fetch("/api/v4/session/cf-access", {
+      method: "GET",
+      credentials: "include",
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        if (!cancelled && payload?.code === 0 && payload?.data?.token?.access_token && payload?.data?.user) {
+          SessionManager.upsert(payload.data);
+          // Reload once if currently on login route so the app enters /home directly
+          if (window.location.pathname.startsWith("/session")) {
+            const params = new URLSearchParams(window.location.search);
+            window.location.replace(params.get("redirect") || "/home");
+            return;
+          }
+        }
+      })
+      .catch(() => {
+        // Ignore when Cloudflare Access SSO header/cookie is absent (e.g. public share routes)
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setSsoChecked(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [ssoChecked]);
 
   const {
     offlineReady: [offlineReady, setOfflineReady],
@@ -138,7 +174,7 @@ export const App = () => {
   return (
     <Suspense fallback={<div>Loading...</div>}>
       <ThemeProvider theme={theme}>
-        <AppContent />
+        {ssoChecked ? <AppContent /> : <CssBaseline />}
       </ThemeProvider>
     </Suspense>
   );

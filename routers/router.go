@@ -291,6 +291,11 @@ func initMasterRouter(dep dependency.Dep) *gin.Engine {
 		// User authentication
 		session := v4.Group("session")
 		{
+			// Cloudflare Access OTP SSO token exchange (requires verified CF Access JWT or active session)
+			session.GET("cf-access",
+				middleware.LoginRequired(),
+				controllers.UserIssueToken,
+			)
 			token := session.Group("token")
 			// Token based authentication
 			{

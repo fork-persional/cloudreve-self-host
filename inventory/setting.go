@@ -565,13 +565,13 @@ var DefaultSettings = map[string]string{
 	"captcha_cap_site_key":                       "",
 	"captcha_cap_secret_key":                     "",
 	"captcha_cap_asset_server":                   "jsdelivr",
-	"thumb_width":                                "400",
-	"thumb_height":                               "300",
+	"thumb_width":                                "256",
+	"thumb_height":                               "144",
 	"thumb_entity_suffix":                        "{blob_path}/{blob_name}._thumb",
 	"thumb_slave_sidecar_suffix":                 "._thumb_sidecar",
-	"thumb_encode_method":                        "png",
-	"thumb_gc_after_gen":                         "0",
-	"thumb_encode_quality":                       "95",
+	"thumb_encode_method":                        "jpg",
+	"thumb_gc_after_gen":                         "1",
+	"thumb_encode_quality":                       "60",
 	"thumb_builtin_enabled":                      "1",
 	"thumb_builtin_max_size":                     "78643200", // 75 MB
 	"thumb_vips_max_size":                        "78643200", // 75 MB

@@ -38,14 +38,14 @@ export enum UserSettings {
 
 export const UserSettingsDefault: { [key: string]: any } = {
   [UserSettings.DrawerWidth]: 240,
-  [UserSettings.PageSize]: 100,
+  [UserSettings.PageSize]: 15,
   [UserSettings.Layout]: "grid",
   [UserSettings.ShowThumb]: true,
   [UserSettings.SortBy]: "created_at",
   [UserSettings.SortDirection]: "asc",
   [UserSettings.SubtitleStyle]: {},
   [UserSettings.MusicVolume]: 0.2,
-  [UserSettings.ConcurrentLimit]: 5,
+  [UserSettings.ConcurrentLimit]: 2,
   [UserSettings.UseAvgSpeed]: true,
   [UserSettings.TaskFilter]: "default",
   [UserSettings.TaskSorter]: "default",
@@ -62,7 +62,7 @@ export const UserSettingsDefault: { [key: string]: any } = {
   ],
   [UserSettings.GalleryWidth]: 220,
   [UserSettings.UploadOverwrite]: false,
-  [UserSettings.TimeZone]: "Asia/Shanghai",
+  [UserSettings.TimeZone]: "Asia/Ho_Chi_Minh",
   [UserSettings.TreeViewAutoExpand]: true,
   [UserSettings.FolderClickAction]: "open",
 };

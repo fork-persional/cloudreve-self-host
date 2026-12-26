@@ -113,15 +113,16 @@ func NewRawEntClient(l logging.Logger, config conf.ConfigProvider) (*ent.Client,
 	}
 	// Set connection pool
 	db := client.DB()
-	db.SetMaxIdleConns(50)
 	if confDBType == "sqlite" || confDBType == "UNSET" {
+		db.SetMaxIdleConns(1)
 		db.SetMaxOpenConns(1)
+		// Never recycle the single SQLite writer connection mid-transaction.
+		db.SetConnMaxLifetime(0)
 	} else {
+		db.SetMaxIdleConns(50)
 		db.SetMaxOpenConns(100)
+		db.SetConnMaxLifetime(time.Second * 30)
 	}
-
-	// Set timeout
-	db.SetConnMaxLifetime(time.Second * 30)
 
 	driverOpt := ent.Driver(client)
 
@@ -149,9 +150,16 @@ func (d sqlite3Driver) Open(name string) (conn driver.Conn, err error) {
 	if err != nil {
 		return
 	}
-	_, err = conn.(sqlite3DriverConn).Exec("PRAGMA foreign_keys = ON;", nil)
-	if err != nil {
-		_ = conn.Close()
+	for _, pragma := range []string{
+		"PRAGMA foreign_keys = ON;",
+		"PRAGMA journal_mode = WAL;",
+		"PRAGMA synchronous = NORMAL;",
+		"PRAGMA busy_timeout = 15000;",
+	} {
+		if _, err = conn.(sqlite3DriverConn).Exec(pragma, nil); err != nil {
+			_ = conn.Close()
+			return nil, err
+		}
 	}
 	return
 }

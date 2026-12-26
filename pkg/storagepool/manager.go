@@ -27,11 +27,18 @@ type registryFile struct {
 	Pools []Pool `json:"pools"`
 }
 
+type sizeCacheEntry struct {
+	bytes     int64
+	updatedAt time.Time
+}
+
 // Manager coordinates storage pool registry, bounds checks, and write guards.
 type Manager struct {
 	mu           sync.RWMutex
 	cfg          Config
 	pools        []Pool
+	sizeMu       sync.RWMutex
+	sizeCache    map[string]sizeCacheEntry
 	diskInfoFunc func(ctx context.Context) (HostDiskInfo, error)
 }
 
@@ -120,7 +127,10 @@ func NewManager(cfg Config) (*Manager, error) {
 		return nil, fmt.Errorf("failed to create registry directory: %w", err)
 	}
 
-	m := &Manager{cfg: cfg}
+	m := &Manager{
+		cfg:       cfg,
+		sizeCache: make(map[string]sizeCacheEntry),
+	}
 	if err := m.loadOrInit(); err != nil {
 		return nil, err
 	}
@@ -469,12 +479,29 @@ func (m *Manager) CheckWriteAllowed(targetPath string, incomingBytes int64) erro
 	if incomingBytes < 0 {
 		incomingBytes = 0
 	}
-	used, _ := dirSizeBytes(pool.MountPath)
+	used := m.cachedDirSizeBytes(pool.MountPath)
 	if used+incomingBytes > pool.QuotaBytes {
 		return fmt.Errorf("%w: pool %q used %d + incoming %d > quota %d bytes", ErrQuotaExceeded, pool.ID, used, incomingBytes, pool.QuotaBytes)
 	}
 
 	return nil
+}
+
+func (m *Manager) cachedDirSizeBytes(mountPath string) int64 {
+	m.sizeMu.RLock()
+	entry, ok := m.sizeCache[mountPath]
+	m.sizeMu.RUnlock()
+	if ok && time.Since(entry.updatedAt) < 3*time.Second {
+		return entry.bytes
+	}
+	used, _ := dirSizeBytes(mountPath)
+	m.sizeMu.Lock()
+	if m.sizeCache == nil {
+		m.sizeCache = make(map[string]sizeCacheEntry)
+	}
+	m.sizeCache[mountPath] = sizeCacheEntry{bytes: used, updatedAt: time.Now()}
+	m.sizeMu.Unlock()
+	return used
 }
 
 func matchMostSpecificPool(absTarget string, pools []Pool) (Pool, bool) {

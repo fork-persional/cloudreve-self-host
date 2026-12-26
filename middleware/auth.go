@@ -58,7 +58,7 @@ func CurrentUser() gin.HandlerFunc {
 		}
 
 		if shouldContinue {
-			// TODO: Logto handler
+			tryCFAccessAutoLogin(c, dep)
 		}
 
 		uid := inventory.UserIDFromContext(c)

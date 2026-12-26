@@ -31,6 +31,11 @@ services:
       - CR_STORAGE_POOLS_REGISTRY=/cloudreve/data/storage_pools.json
       - CR_STORAGE_POOLS_DEFAULT_GB=30
       - CR_STORAGE_POOLS_RESERVE_GB=15
+      # Cloudflare Access OTP Single Sign-On (no Cloudreve password prompt)
+      - CF_ACCESS_TEAM_DOMAIN=royal-field-d8c6.cloudflareaccess.com
+      - CF_ACCESS_AUD=3fa15a606d3474457e987219a03cea9837b5de8132d3ccb44976b972591bbdff,3d6906449c3a833c2c5202628be788e592637dab612ed0b8f82b41d6bb81b602
+      - CF_ACCESS_ALLOW_EMAILS=tranducanh31032006@gmail.com,piganh408@gmail.com
+      - CF_ACCESS_AUTO_LOGIN_EMAIL=tranducanh31032006@gmail.com
       # Tùy chọn khi bật host helper resize file .img ext4 thực tế:
       # - CR_STORAGE_HELPER_URL=http://127.0.0.1:5213
       # - CR_STORAGE_HELPER_SECRET=<random-hmac-secret>

@@ -711,8 +711,8 @@ func (s *settingProvider) HashIDSalt(ctx context.Context) string {
 
 func (s *settingProvider) TokenAuth(ctx context.Context) *TokenAuth {
 	return &TokenAuth{
-		AccessTokenTTL:  time.Duration(s.getInt(ctx, "access_token_ttl", 3600)) * time.Second,
-		RefreshTokenTTL: time.Duration(s.getInt(ctx, "refresh_token_ttl", 15552000)) * time.Second,
+		AccessTokenTTL:  time.Duration(s.getInt(ctx, "access_token_ttl", 604800)) * time.Second,
+		RefreshTokenTTL: time.Duration(s.getInt(ctx, "refresh_token_ttl", 2592000)) * time.Second,
 	}
 }
 

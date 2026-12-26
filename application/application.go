@@ -20,6 +20,7 @@ import (
 	"github.com/cloudreve/Cloudreve/v4/pkg/filemanager/driver/onedrive"
 	"github.com/cloudreve/Cloudreve/v4/pkg/logging"
 	"github.com/cloudreve/Cloudreve/v4/pkg/setting"
+	"github.com/cloudreve/Cloudreve/v4/pkg/storagepool"
 	"github.com/cloudreve/Cloudreve/v4/pkg/util"
 	"github.com/cloudreve/Cloudreve/v4/routers"
 	"github.com/gin-gonic/gin"
@@ -77,6 +78,11 @@ func (s *server) Start() error {
 	_ = s.kv.Delete(setting.KvSettingPrefix)
 	if memKv, ok := s.kv.(*cache.MemoStore); ok {
 		memKv.GarbageCollect(s.logger)
+	}
+
+	// Initialize isolated storage pool manager before handling traffic.
+	if _, err := storagepool.InitGlobal(storagepool.DefaultConfigFromEnv(util.DataPath(""))); err != nil {
+		return fmt.Errorf("failed to initialize storage pool manager: %w", err)
 	}
 
 	// TODO: make sure redis is connected in dep before user traffic.

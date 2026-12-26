@@ -601,8 +601,8 @@ var DefaultSettings = map[string]string{
 	"public_resource_maxage":                     "86400",
 	"viewer_session_timeout":                     "36000",
 	"hash_id_salt":                               util.RandStringRunesCrypto(64),
-	"access_token_ttl":                           "3600",
-	"refresh_token_ttl":                          "1209600", // 2 weeks
+	"access_token_ttl":                           "604800",  // 7 days
+	"refresh_token_ttl":                          "2592000", // 30 days
 	"use_cursor_pagination":                      "1",
 	"max_page_size":                              "2000",
 	"max_recursive_searched_folder":              "65535",

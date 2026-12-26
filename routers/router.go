@@ -40,6 +40,13 @@ func InitRouter(dep dependency.Dep) *gin.Engine {
 	return initSlaveRouter(dep)
 }
 
+func noIndexMiddleware() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Header("X-Robots-Tag", "noindex, nofollow")
+		c.Next()
+	}
+}
+
 func newGinEngine(dep dependency.Dep) *gin.Engine {
 	r := gin.New()
 	r.ContextWithFallback = true
@@ -243,7 +250,7 @@ func initMasterRouter(dep dependency.Dep) *gin.Engine {
 	{
 		// Redirect file source link
 		source := r.Group("f")
-		source.Use(middleware.ContentCORS())
+		source.Use(noIndexMiddleware(), middleware.ContentCORS())
 		{
 			source.OPTIONS("*option", middleware.ContentCORS())
 			source.GET(":id/:name",
@@ -255,6 +262,7 @@ func initMasterRouter(dep dependency.Dep) *gin.Engine {
 		}
 
 		shareShort := r.Group("s")
+		shareShort.Use(noIndexMiddleware())
 		{
 			shareShort.GET(":id",
 				controllers.FromUri[sharesvc.ShortLinkRedirectService](sharesvc.ShortLinkRedirectParamCtx{}),
@@ -815,7 +823,7 @@ func initMasterRouter(dep dependency.Dep) *gin.Engine {
 
 		// 分享相关
 		share := v4.Group("share")
-		share.Use(middleware.RequiredScopes(types.ScopeSharesRead))
+		share.Use(noIndexMiddleware(), middleware.RequiredScopes(types.ScopeSharesRead))
 		{
 			// Create share link
 			share.PUT("",
@@ -1047,6 +1055,28 @@ func initMasterRouter(dep dependency.Dep) *gin.Engine {
 						middleware.RequiredScopes(types.ScopeAdminWrite),
 						controllers.FromUri[adminsvc.SingleStoragePolicyService](adminsvc.GetStoragePolicyParamCtx{}),
 						controllers.AdminDeletePolicy,
+					)
+				}
+
+				// 隔离存储池管理 (Isolated Storage Pools)
+				storagePools := admin.Group("storage-pools")
+				{
+					storagePools.GET("", controllers.AdminListStoragePools)
+					storagePools.POST("",
+						middleware.RequiredScopes(types.ScopeAdminWrite),
+						controllers.FromJSON[adminsvc.CreateStoragePoolService](adminsvc.CreateStoragePoolParamCtx{}),
+						controllers.AdminCreateStoragePool,
+					)
+					storagePools.PATCH(":id",
+						middleware.RequiredScopes(types.ScopeAdminWrite),
+						controllers.FromUri[adminsvc.StoragePoolIDService](adminsvc.StoragePoolIDParamCtx{}),
+						controllers.FromJSON[adminsvc.ResizeStoragePoolService](adminsvc.ResizeStoragePoolParamCtx{}),
+						controllers.AdminResizeStoragePool,
+					)
+					storagePools.DELETE(":id",
+						middleware.RequiredScopes(types.ScopeAdminWrite),
+						controllers.FromUri[adminsvc.StoragePoolIDService](adminsvc.StoragePoolIDParamCtx{}),
+						controllers.AdminDeleteStoragePool,
 					)
 				}
 

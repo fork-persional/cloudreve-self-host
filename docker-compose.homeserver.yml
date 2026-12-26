@@ -1,0 +1,56 @@
+services:
+  cloudreve:
+    image: ghcr.io/fork-persional/cloudreve-self-host:latest
+    container_name: cloudreve-backend
+    restart: unless-stopped
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+    ports:
+      - "127.0.0.1:5212:5212"
+    environment:
+      - TZ=Asia/Ho_Chi_Minh
+      - GOMEMLIMIT=220MiB
+      - GOGC=50
+      - CR_CONF_System.Mode=master
+      - CR_CONF_System.Listen=:5212
+      - CR_CONF_System.ProxyHeader=CF-Connecting-IP
+      - CR_CONF_Database.Type=sqlite
+      - CR_CONF_Database.DBFile=/cloudreve/data/cloudreve.db
+      - CR_ENABLE_ARIA2=0
+      - CR_SETTING_DEFAULT_thumb_libreoffice_enabled=0
+      - CR_SETTING_DEFAULT_thumb_ffmpeg_enabled=1
+      - CR_SETTING_DEFAULT_thumb_vips_enabled=1
+      - CR_SETTING_DEFAULT_media_meta_ffprobe=1
+      - CR_SETTING_DEFAULT_thumb_libraw_enabled=0
+      - CR_SETTING_DEFAULT_queue_thumb_worker_num=2
+      - CR_SETTING_DEFAULT_queue_media_meta_worker_num=2
+      - CR_SETTING_DEFAULT_queue_io_intense_worker_num=1
+      - CR_SETTING_DEFAULT_queue_recycle_worker_num=1
+      - CR_STORAGE_POOLS_ENFORCE=true
+      - CR_STORAGE_POOLS_ROOT=/cloudreve/uploads
+      - CR_STORAGE_POOLS_REGISTRY=/cloudreve/data/storage_pools.json
+      - CR_STORAGE_POOLS_DEFAULT_GB=30
+      - CR_STORAGE_POOLS_RESERVE_GB=15
+      # Tùy chọn khi bật host helper resize file .img ext4 thực tế:
+      # - CR_STORAGE_HELPER_URL=http://127.0.0.1:5213
+      # - CR_STORAGE_HELPER_SECRET=<random-hmac-secret>
+    volumes:
+      - /srv/cloudreve/data:/cloudreve/data
+      - /srv/cloudreve/uploads:/cloudreve/uploads
+    # Strict RAM / CPU / PID guardrails for 3.5 GiB no-AVX Home Server
+    mem_limit: 420m
+    mem_reservation: 160m
+    memswap_limit: 640m
+    cpus: 1.5
+    pids_limit: 128
+    oom_score_adj: 300
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:5212/api/v4/site/ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

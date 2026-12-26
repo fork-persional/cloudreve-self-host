@@ -1,0 +1,46 @@
+# Slim runtime image for homeserver310306 (Pentium P6200, no-AVX, 3.5 GiB RAM)
+# Expects a prebuilt Linux amd64 GOAMD64=v1 binary named ./cloudreve in the build context.
+FROM alpine:3.21
+
+WORKDIR /cloudreve
+
+RUN apk upgrade --no-cache \
+    && apk add --no-cache ca-certificates tzdata vips-tools ffmpeg libheif wget \
+    && cp /usr/share/zoneinfo/Asia/Ho_Chi_Minh /etc/localtime \
+    && echo "Asia/Ho_Chi_Minh" > /etc/timezone \
+    && mkdir -p /cloudreve/data /cloudreve/uploads
+
+ENV TZ=Asia/Ho_Chi_Minh \
+    # Go runtime RAM tuning (proven pattern for 3.5 GiB host)
+    GOMEMLIMIT=220MiB \
+    GOGC=50 \
+    # Disable heavy unused daemons/converters
+    CR_ENABLE_ARIA2=0 \
+    CR_SETTING_DEFAULT_thumb_ffmpeg_enabled=1 \
+    CR_SETTING_DEFAULT_thumb_vips_enabled=1 \
+    CR_SETTING_DEFAULT_thumb_libreoffice_enabled=0 \
+    CR_SETTING_DEFAULT_media_meta_ffprobe=1 \
+    CR_SETTING_DEFAULT_thumb_libraw_enabled=0 \
+    # Throttle background queues (upstream defaults 15/30 workers OOM a 2-core box)
+    CR_SETTING_DEFAULT_queue_thumb_worker_num=2 \
+    CR_SETTING_DEFAULT_queue_media_meta_worker_num=2 \
+    CR_SETTING_DEFAULT_queue_io_intense_worker_num=1 \
+    CR_SETTING_DEFAULT_queue_recycle_worker_num=1 \
+    # Isolated storage pool defaults
+    CR_STORAGE_POOLS_ENFORCE=true \
+    CR_STORAGE_POOLS_ROOT=/cloudreve/uploads \
+    CR_STORAGE_POOLS_REGISTRY=/cloudreve/data/storage_pools.json \
+    CR_STORAGE_POOLS_DEFAULT_GB=30 \
+    CR_STORAGE_POOLS_RESERVE_GB=15
+
+COPY cloudreve /cloudreve/cloudreve
+RUN chmod +x /cloudreve/cloudreve
+
+EXPOSE 5212
+
+VOLUME ["/cloudreve/data", "/cloudreve/uploads"]
+
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
+    CMD wget -qO- http://127.0.0.1:5212/api/v4/site/ping || exit 1
+
+ENTRYPOINT ["/cloudreve/cloudreve"]

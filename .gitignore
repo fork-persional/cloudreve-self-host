@@ -37,4 +37,5 @@ data/
 tmp/
 .devcontainer/
 cloudreve
+cloudreve-linux-noavx
 .DS_Store

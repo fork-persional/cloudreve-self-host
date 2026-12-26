@@ -28,6 +28,7 @@ import (
 
 	"github.com/cloudreve/Cloudreve/v4/pkg/request"
 	"github.com/cloudreve/Cloudreve/v4/pkg/serializer"
+	"github.com/cloudreve/Cloudreve/v4/pkg/storagepool"
 	"github.com/gin-gonic/gin"
 )
 
@@ -262,7 +263,14 @@ func (service *CreateStoragePolicyService) Create(c *gin.Context) (*GetStoragePo
 	storagePolicyClient := dep.StoragePolicyClient()
 
 	if service.Policy.Type == types.PolicyTypeLocal {
-		service.Policy.DirNameRule = util.DataPath("uploads/{uid}/{path}")
+		if strings.TrimSpace(service.Policy.DirNameRule) == "" {
+			service.Policy.DirNameRule = util.DataPath("uploads/{uid}/{path}")
+		}
+		if mgr := storagepool.Global(); mgr != nil {
+			if err := mgr.ValidateLocalPolicyPath(service.Policy.DirNameRule); err != nil {
+				return nil, serializer.NewError(serializer.CodeParamErr, "Local policy path must be inside an allocated storage pool: "+err.Error(), err)
+			}
+		}
 	}
 
 	service.Policy.ID = 0
@@ -295,6 +303,13 @@ func (service *UpdateStoragePolicyService) Update(c *gin.Context) (*GetStoragePo
 	}
 
 	service.Policy.ID = idInt
+	if service.Policy.Type == types.PolicyTypeLocal {
+		if mgr := storagepool.Global(); mgr != nil {
+			if err := mgr.ValidateLocalPolicyPath(service.Policy.DirNameRule); err != nil {
+				return nil, serializer.NewError(serializer.CodeParamErr, "Local policy path must be inside an allocated storage pool: "+err.Error(), err)
+			}
+		}
+	}
 
 	sc, tx, ctx, err := inventory.WithTx(c, storagePolicyClient)
 	if err != nil {

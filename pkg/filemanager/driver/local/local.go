@@ -18,6 +18,7 @@ import (
 	"github.com/cloudreve/Cloudreve/v4/pkg/logging"
 	"github.com/cloudreve/Cloudreve/v4/pkg/request"
 	"github.com/cloudreve/Cloudreve/v4/pkg/serializer"
+	"github.com/cloudreve/Cloudreve/v4/pkg/storagepool"
 	"github.com/cloudreve/Cloudreve/v4/pkg/util"
 )
 
@@ -126,6 +127,14 @@ func (handler *Driver) LocalPath(ctx context.Context, path string) string {
 func (handler *Driver) Put(ctx context.Context, file *fs.UploadRequest) error {
 	defer file.Close()
 	dst := util.RelativePath(filepath.FromSlash(file.Props.SavePath))
+
+	// Enforce isolated storage pool boundary and quota before creating/writing files.
+	if mgr := storagepool.Global(); mgr != nil {
+		if err := mgr.CheckWriteAllowed(dst, file.Props.Size); err != nil {
+			handler.l.Warning("Write blocked by storage pool guard for %s: %s", dst, err)
+			return err
+		}
+	}
 
 	// 如果非 Overwrite，则检查是否有重名冲突
 	if file.Mode&fs.ModeOverwrite != fs.ModeOverwrite {

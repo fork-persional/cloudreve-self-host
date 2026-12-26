@@ -3,12 +3,14 @@ import { memo, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks.ts";
 import { updateUserCapacity } from "../../../redux/thunks/filemanager.ts";
+import { islandPalette } from "../../../theme/liquidIslandTheme.ts";
 import { sizeToString } from "../../../util";
 import { RadiusFrame } from "../RadiusFrame.tsx";
 
 const StyledBox = styled(RadiusFrame)(({ theme }) => ({
-  padding: theme.spacing(1, 2, 1, 2),
-  margin: theme.spacing(0, 2, 0, 2),
+  padding: theme.spacing(1.5, 2),
+  margin: theme.spacing(0, 1.5),
+  borderRadius: 20,
 }));
 
 const StorageHeaderContainer = styled("div")(() => ({
@@ -17,18 +19,23 @@ const StorageHeaderContainer = styled("div")(() => ({
   alignItems: "center",
 }));
 
-const BorderLinearProgress = styled(LinearProgress)<{ warning: boolean }>(({ theme, warning }) => ({
-  height: 8,
-  borderRadius: 5,
-  [`&.${linearProgressClasses.colorPrimary}`]: {
-    backgroundColor: theme.palette.grey[theme.palette.mode === "light" ? 200 : 800],
-  },
-  [`& .${linearProgressClasses.bar}`]: {
-    borderRadius: 5,
-    backgroundColor: warning ? theme.palette.warning.main : theme.palette.primary.main,
-  },
-  marginTop: theme.spacing(1),
-}));
+const BorderLinearProgress = styled(LinearProgress)<{ warning: boolean }>(({ theme, warning }) => {
+  const mode = theme.palette.mode === "dark" ? "dark" : "light";
+  const p = islandPalette[mode];
+  return {
+    height: 9,
+    borderRadius: 999,
+    [`&.${linearProgressClasses.colorPrimary}`]: {
+      backgroundColor: mode === "light" ? "rgba(114, 93, 66, 0.12)" : "rgba(255, 255, 255, 0.10)",
+    },
+    [`& .${linearProgressClasses.bar}`]: {
+      borderRadius: 999,
+      backgroundColor: warning ? p.coral : p.accent,
+    },
+    marginTop: theme.spacing(1),
+    marginBottom: theme.spacing(0.75),
+  };
+});
 
 const StorageSummary = memo(() => {
   const { t } = useTranslation("application");
@@ -37,27 +44,35 @@ const StorageSummary = memo(() => {
   useEffect(() => {
     if (!capacity) {
       dispatch(updateUserCapacity(0));
-      return;
     }
-  }, [capacity]);
+  }, [capacity, dispatch]);
+
+  const percent = capacity && capacity.total > 0 ? Math.min(100, Math.round((capacity.used / capacity.total) * 100)) : 0;
+
   return (
     <StyledBox withBorder>
       <StorageHeaderContainer>
-        <Typography variant={"subtitle2"}>{t("application:navbar.storage")}</Typography>
+        <Typography variant="subtitle2">{t("application:navbar.storage")}</Typography>
+        {capacity && (
+          <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
+            {percent}%
+          </Typography>
+        )}
       </StorageHeaderContainer>
       {capacity && (
         <BorderLinearProgress
           warning={capacity.used > capacity.total}
           variant="determinate"
-          value={Math.min(100, (capacity.used / capacity.total) * 100)}
+          value={percent}
+          aria-label="Storage usage"
         />
       )}
-      {!capacity && <Skeleton sx={{ mt: 1, height: 8 }} variant="rounded" />}
-      <Typography variant={"caption"} color={"text.secondary"}>
+      {!capacity && <Skeleton sx={{ mt: 1, mb: 0.75, height: 9, borderRadius: 999 }} variant="rounded" />}
+      <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: "tabular-nums", fontWeight: 600 }}>
         {capacity ? (
           `${sizeToString(capacity.used)} / ${sizeToString(capacity.total)}`
         ) : (
-          <Skeleton sx={{ width: "50%" }} variant="text" />
+          <Skeleton sx={{ width: "60%" }} variant="text" />
         )}
       </Typography>
     </StyledBox>

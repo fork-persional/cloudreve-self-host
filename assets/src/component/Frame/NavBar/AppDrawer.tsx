@@ -1,7 +1,8 @@
-import { Box, Drawer, Popover, PopoverProps, Stack, useMediaQuery, useTheme } from "@mui/material";
+import { Box, Drawer, PopoverProps, Stack, useMediaQuery, useTheme } from "@mui/material";
 import { useContext, useRef } from "react";
-import { useAppDispatch, useAppSelector } from "../../../redux/hooks.ts";
+import { useAppSelector } from "../../../redux/hooks.ts";
 import SessionManager from "../../../session";
+import { getThemeGlassSx } from "../../../theme/liquidIslandTheme.ts";
 import TreeNavigation from "../../FileManager/TreeView/TreeNavigation.tsx";
 import { PageVariant, PageVariantContext } from "../NavBarFrame.tsx";
 import DrawerHeader from "./DrawerHeader.tsx";
@@ -50,15 +51,25 @@ const DrawerContent = () => {
 };
 
 export const DrawerPopover = (props: PopoverProps) => {
-  const dispatch = useAppDispatch();
-  const open = useAppSelector((state) => state.globalState.drawerOpen);
-  const drawerWidth = useAppSelector((state) => state.globalState.drawerWidth);
+  const theme = useTheme();
   return (
-    <Popover {...props}>
-      <Box sx={{ width: "70vw" }}>
-        <DrawerContent />
-      </Box>
-    </Popover>
+    <Drawer
+      anchor="left"
+      open={Boolean(props.open)}
+      onClose={(e) => props.onClose && props.onClose(e, "backdropClick")}
+      slotProps={{
+        paper: {
+          sx: {
+            width: "min(82vw, 310px)",
+            borderRadius: "0 24px 24px 0",
+            ...getThemeGlassSx(theme, true),
+            pb: "env(safe-area-inset-bottom)",
+          },
+        },
+      }}
+    >
+      <DrawerContent />
+    </Drawer>
   );
 };
 
@@ -66,7 +77,6 @@ const AppDrawer = () => {
   const theme = useTheme();
   const open = useAppSelector((state) => state.globalState.drawerOpen);
   const drawerWidth = useAppSelector((state) => state.globalState.drawerWidth);
-  const appBarBg = theme.palette.mode === "light" ? theme.palette.grey[100] : theme.palette.grey[900];
 
   return (
     <Drawer
@@ -77,8 +87,11 @@ const AppDrawer = () => {
         "& .MuiDrawer-paper": {
           width: drawerWidth,
           boxSizing: "border-box",
-          backgroundColor: appBarBg,
-          borderRight: "initial",
+          ...getThemeGlassSx(theme, false),
+          borderTop: "none",
+          borderLeft: "none",
+          borderBottom: "none",
+          borderRadius: 0,
         },
       }}
       variant="persistent"

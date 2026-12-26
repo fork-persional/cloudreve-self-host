@@ -13,6 +13,7 @@ import SearchPopup from "../FileManager/Search/SearchPopup.tsx";
 import Uploader from "../Uploader/Uploader.tsx";
 import AppDrawer from "./NavBar/AppDrawer.tsx";
 import Main from "./NavBar/AppMain.tsx";
+import MobileBottomNav from "./NavBar/MobileBottomNav.tsx";
 import SplitHandle from "./NavBar/SplitHandle.tsx";
 import TopAppBar from "./NavBar/TopAppBar.tsx";
 
@@ -48,7 +49,8 @@ const NavBarFrame = ({ variant }: NavBarFrameProps) => {
     <PageVariantContext.Provider value={variant ?? PageVariant.default}>
       <Box
         sx={{
-          bgcolor: (theme) => (theme.palette.mode === "light" ? theme.palette.grey[100] : theme.palette.grey[900]),
+          bgcolor: "transparent",
+          minHeight: "100dvh",
           display: "flex",
         }}
       >
@@ -62,6 +64,7 @@ const NavBarFrame = ({ variant }: NavBarFrameProps) => {
           <Uploader />
           {variant != PageVariant.dashboard && <SearchPopup />}
           <Main />
+          {isMobile && <MobileBottomNav />}
         </DndProvider>
       </Box>
     </PageVariantContext.Provider>

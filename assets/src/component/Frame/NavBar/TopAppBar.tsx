@@ -16,6 +16,7 @@ import SessionManager from "../../../session";
 import { useContext, useState } from "react";
 import { DrawerPopover } from "./AppDrawer.tsx";
 import { PageVariant, PageVariantContext } from "../NavBarFrame.tsx";
+import { getThemeGlassSx, islandPalette } from "../../../theme/liquidIslandTheme.ts";
 
 interface AppBarProps extends MuiAppBarProps {
   open?: boolean;
@@ -35,7 +36,8 @@ const TopAppBar = () => {
   const musicPlayer = useAppSelector((state) => state.globalState.musicPlayer);
   const [mobileMenuAnchor, setMobileMenuAnchor] = useState<null | HTMLElement>(null);
 
-  const appBarBg = theme.palette.mode === "light" ? theme.palette.grey[100] : theme.palette.grey[900];
+  const mode = theme.palette.mode === "dark" ? "dark" : "light";
+  const p = islandPalette[mode];
   const isLogin = !!SessionManager.currentLoginOrNull();
 
   const onMobileMenuClicked = (e: React.MouseEvent<HTMLElement>) => {
@@ -57,8 +59,12 @@ const TopAppBar = () => {
           easing: theme.transitions.easing.sharp,
           duration: theme.transitions.duration.leavingScreen,
         }),
-        backgroundColor: appBarBg,
-        color: theme.palette.getContrastText(appBarBg),
+        ...getThemeGlassSx(theme, false),
+        borderTop: "none",
+        borderLeft: "none",
+        borderRight: "none",
+        borderRadius: isMobile ? "0 0 20px 20px" : 0,
+        color: p.ink,
         ...(open &&
           !isMobile && {
             width: `calc(100% - ${drawerWidth}px)`,

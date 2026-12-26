@@ -1,25 +1,29 @@
-import { Box, ButtonBase, darken, lighten, styled } from "@mui/material";
+import { Box, ButtonBase, styled } from "@mui/material";
 import * as React from "react";
+import { islandPalette } from "../../../theme/liquidIslandTheme.ts";
 import { NoWrapTypography } from "../../Common/StyledComponents.tsx";
 
 const StyledButtonBase = styled(ButtonBase)<{
   active?: boolean;
-}>(({ theme, active }) => ({
-  borderRadius: "90px",
-  display: "flex",
-  justifyContent: "left",
-  alignItems: "initial",
-  width: "100%",
-  backgroundColor: active
-    ? `${
-        theme.palette.mode == "light"
-          ? lighten(theme.palette.primary.main, 0.7)
-          : darken(theme.palette.primary.main, 0.7)
-      }!important`
-    : "initial",
-  transition:
-    "background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms",
-}));
+}>(({ theme, active }) => {
+  const mode = theme.palette.mode === "dark" ? "dark" : "light";
+  const p = islandPalette[mode];
+  return {
+    borderRadius: 999,
+    display: "flex",
+    justifyContent: "left",
+    alignItems: "center",
+    width: "100%",
+    color: active ? p.accent : p.ink,
+    fontWeight: active ? 700 : 600,
+    backgroundColor: active ? `${p.accentSoft}!important` : "transparent",
+    boxShadow: active ? `inset 0 0 0 1px ${p.glassBorder}` : "none",
+    transition: "transform 140ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease, color 180ms ease",
+    "&:active": {
+      transform: "scale(0.98)",
+    },
+  };
+});
 
 export interface SideNavItemBaseProps {
   active?: boolean;
@@ -33,11 +37,12 @@ export const SideNavItemBase = React.forwardRef(
 
 const StyledSideNavItem = styled(SideNavItemBase)<{ level?: number }>(({ theme, level }) => ({
   "&:hover": {
-    backgroundColor: theme.palette.action.hover,
+    backgroundColor:
+      theme.palette.mode === "dark" ? islandPalette.dark.accentSoft : islandPalette.light.accentSoft,
   },
-  padding: "4px",
-  paddingLeft: `${28 + (level ?? 0) * 16}px`,
-  height: "32px",
+  padding: "6px 10px",
+  paddingLeft: `${24 + (level ?? 0) * 16}px`,
+  minHeight: "38px",
   display: "flex",
   alignItems: "center",
 }));

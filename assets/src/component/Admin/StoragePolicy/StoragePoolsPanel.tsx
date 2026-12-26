@@ -166,7 +166,7 @@ const StoragePoolsPanel = ({ onPolicyCreated }: StoragePoolsPanelProps) => {
             Isolated Storage Pools
           </Typography>
           {overview && (
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" color="text.secondary" sx={{ fontVariantNumeric: "tabular-nums" }}>
               Host: {formatGB(overview.host_disk.free_bytes)} free / {formatGB(overview.host_disk.total_bytes)} total
               {" · "}Safety reserve: {formatGB(overview.host_disk.reserve_bytes)}
               {" · "}Mode: {overview.driver_mode}

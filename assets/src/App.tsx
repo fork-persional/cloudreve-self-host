@@ -14,126 +14,33 @@ import GlobalDialogs from "./component/Dialogs/GlobalDialogs.tsx";
 import { GrowDialogTransition } from "./component/FileManager/Search/SearchPopup.tsx";
 import Warning from "./component/Icons/Warning.tsx";
 import { useAppSelector } from "./redux/hooks.ts";
+import { applyLiquidIslandOverrides, islandPalette } from "./theme/liquidIslandTheme.ts";
 import { changeThemeColor } from "./util";
 
 export const applyThemeWithOverrides = (themeConfig: ThemeOptions): ThemeOptions => {
+  const merged = applyLiquidIslandOverrides(themeConfig);
   return {
-    ...themeConfig,
-    shape: {
-      ...themeConfig.shape,
-      borderRadius: 12,
-    },
+    ...merged,
     components: {
-      MuiCssBaseline: {
-        styleOverrides: {
-          body: {
-            overscrollBehavior: "none",
-          },
-        },
-      },
-      MuiTooltip: {
-        defaultProps: {
-          enterDelay: 500,
-        },
-      },
-      MuiToggleButton: {
-        styleOverrides: {
-          root: {
-            textTransform: "none",
-          },
-        },
-      },
-      MuiButton: {
-        styleOverrides: {
-          root: {
-            textTransform: "none",
-          },
-        },
-        defaultProps: {
-          disableElevation: true,
-        },
-      },
+      ...merged.components,
       MuiAlert: {
+        ...merged.components?.MuiAlert,
         defaultProps: {
           iconMapping: {
             warning: <Warning color={"inherit"} />,
           },
         },
       },
-      MuiListItemButton: {
-        styleOverrides: {
-          root: {
-            borderRadius: 12,
-          },
-        },
-      },
-      MuiTab: {
-        styleOverrides: {
-          root: {
-            textTransform: "none",
-          },
-        },
-      },
-      MuiSkeleton: {
+      MuiDialog: {
+        ...merged.components?.MuiDialog,
         defaultProps: {
-          animation: "wave",
-        },
-      },
-      MuiMenu: {
-        styleOverrides: {
-          paper: {
-            borderRadius: "8px",
-          },
-          list: {
-            padding: "4px 0",
-          },
-        },
-        defaultProps: {
-          slotProps: {
-            paper: {
-              elevation: 3,
-            },
-          },
+          TransitionComponent: GrowDialogTransition,
         },
       },
       MuiDialogContent: {
         styleOverrides: {
           root: {
             paddingTop: 0,
-          },
-        },
-      },
-      MuiMenuItem: {
-        styleOverrides: {
-          root: {
-            borderRadius: "8px",
-            margin: "0px 4px",
-            paddingLeft: "8px",
-            paddingRight: "8px",
-          },
-        },
-      },
-      MuiDialog: {
-        defaultProps: {
-          TransitionComponent: GrowDialogTransition,
-        },
-      },
-      MuiFilledInput: {
-        styleOverrides: {
-          root: {
-            "&::before, &::after": {
-              borderBottom: "none",
-            },
-            "&:hover:not(.Mui-disabled, .Mui-error):before": {
-              borderBottom: "none",
-            },
-            borderRadius: 12,
-            // '&:hover:not(.Mui-disabled, .Mui-error):before': {
-            //   borderBottom: '2px solid var(--TextField-brandBorderHoverColor)',
-            // },
-            // '&.Mui-focused:after': {
-            //   borderBottom: '2px solid var(--TextField-brandBorderFocusedColor)',
-            // },
           },
         },
       },
@@ -182,7 +89,9 @@ export const useGeneratedTheme = (preferedDark?: boolean, subTheme?: boolean) =>
 
     const t = createTheme(applyThemeWithOverrides(themeConfig));
     if (!subTheme) {
-      changeThemeColor(themeConfig?.palette?.mode === "light" ? t.palette.grey[100] : t.palette.grey[900]);
+      changeThemeColor(
+        themeConfig?.palette?.mode === "light" ? islandPalette.light.backdrop : islandPalette.dark.backdrop,
+      );
     }
     return t;
   }, [prefersDarkMode, preferredTheme, defaultTheme, themes, darkMode]);

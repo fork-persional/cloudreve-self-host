@@ -130,18 +130,6 @@ const UserPopover = ({ open, onClose, ...rest }: PopoverProps) => {
             <ListItemText>{t("navbar.setting")}</ListItemText>
           </SquareMenuItem>
         )}
-        <SquareMenuItem onClick={openMyProfile}>
-          <ListItemIcon>
-            <HomeOutlined fontSize={"small"} />
-          </ListItemIcon>
-          <ListItemText>{t("navbar.myProfile")}</ListItemText>
-        </SquareMenuItem>
-        <SquareMenuItem onClick={signOut}>
-          <ListItemIcon>
-            <SignOut />
-          </ListItemIcon>
-          <ListItemText>{t("login.logout")}</ListItemText>
-        </SquareMenuItem>
       </MenuList>
     </Popover>
   );

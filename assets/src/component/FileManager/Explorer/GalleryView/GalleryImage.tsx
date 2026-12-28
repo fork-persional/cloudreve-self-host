@@ -135,6 +135,8 @@ const GalleryImage = memo((props: FileBlockProps) => {
                   }}
                   loaded={!imageLoading}
                   src={thumbSrc}
+                  loading="lazy"
+                  decoding="async"
                   onLoad={() => setImageLoading(false)}
                   onError={onImgLoadError}
                 />

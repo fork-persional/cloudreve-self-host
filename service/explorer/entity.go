@@ -36,13 +36,18 @@ func (s *EntityDownloadService) Serve(c *gin.Context) error {
 
 	defer entitySource.Close()
 
-	// Set cache header for public resource
-	settings := dep.SettingProvider()
-	maxAge := settings.PublicResourceMaxAge(c)
-	c.Header("Cache-Control", fmt.Sprintf("public, max-age=%d", maxAge))
-
 	isDownload := c.Query(routes.IsDownloadQuery) != ""
 	isThumb := c.Query(routes.IsThumbQuery) != ""
+
+	// Set cache header: thumbnails are immutable (30d), matching MediaVault caching strategy
+	settings := dep.SettingProvider()
+	maxAge := settings.PublicResourceMaxAge(c)
+	if isThumb {
+		c.Header("Cache-Control", "private, max-age=2592000, immutable")
+	} else {
+		c.Header("Cache-Control", fmt.Sprintf("private, max-age=%d", maxAge))
+	}
+
 	entitySource.Serve(c.Writer, c.Request,
 		entitysource.WithSpeedLimit(s.SpeedLimit),
 		entitysource.WithDownload(isDownload),

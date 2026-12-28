@@ -517,6 +517,15 @@ func (s *FileThumbService) Get(c *gin.Context) (*FileThumbResponse, error) {
 		return nil, fmt.Errorf("failed to get thumbnail url: %w", err)
 	}
 
+	// Cache signed thumbnail redirect URL in browser (safe: entity_url_default_ttl is 7 days).
+	if ttl := int(time.Until(expire).Seconds()); ttl > 120 {
+		maxAge := 86400
+		if ttl/2 < maxAge {
+			maxAge = ttl / 2
+		}
+		c.Header("Cache-Control", fmt.Sprintf("private, max-age=%d", maxAge))
+	}
+
 	return &FileThumbResponse{
 		Url:     thumbUrl.Url,
 		Expires: thumbUrl.ExpireAt,

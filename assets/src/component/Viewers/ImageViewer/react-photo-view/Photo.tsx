@@ -1,6 +1,5 @@
 import { grey } from "@mui/material/colors";
-import { heicTo, isHeic } from "heic-to";
-import * as LivePhotosKit from "livephotoskit";
+import type LivePhotosKitTypes from "livephotoskit";
 import React, { useEffect } from "react";
 import { getFileEntityUrl, getFileInfo } from "../../../../api/api.ts";
 import { EntityType, FileResponse, Metadata } from "../../../../api/explorer.ts";
@@ -24,6 +23,7 @@ export interface IPhotoProps extends React.HTMLAttributes<HTMLElement> {
   version?: string;
   loaded: boolean;
   broken: boolean;
+  isActive?: boolean;
   onPhotoLoad: (params: IPhotoLoadedParams) => void;
   loadingElement?: JSX.Element;
   brokenElement?: JSX.Element | ((photoProps: BrokenElementParams) => JSX.Element);
@@ -37,6 +37,7 @@ export default function Photo({
   version,
   loaded,
   broken,
+  isActive = true,
   className,
   onPhotoLoad,
   loadingElement,
@@ -46,7 +47,8 @@ export default function Photo({
   const mountedRef = useMountedRef();
   const dispatch = useAppDispatch();
   const [imageSrc, setImageSrc] = React.useState<string | undefined>(undefined);
-  const playerRef = React.useRef<LivePhotosKit.Player | null>(null);
+  const playerRef = React.useRef<LivePhotosKitTypes.Player | null>(null);
+  const fetchStartedRef = React.useRef(false);
 
   // Helper function to check if file is HEIC/HEIF based on extension
   const isHeicFile = (fileName: string): boolean => {
@@ -54,42 +56,29 @@ export default function Photo({
     return extension === "heic" || extension === "heif";
   };
 
-  // Helper function to convert HEIC to JPG with caching
+  // Helper function to convert HEIC to JPG with caching (lazy-loads heic-to ~1.8 MB only when needed)
   const convertHeicToJpg = async (imageUrl: string, cacheKey: string): Promise<string> => {
-    // Check cache first
     const cachedUrl = heicConversionCache.get(cacheKey);
     if (cachedUrl) {
       return cachedUrl;
     }
 
     try {
-      // Fetch the image as blob
-      const response = await fetch(imageUrl);
+      const [{ heicTo, isHeic }, response] = await Promise.all([import("heic-to"), fetch(imageUrl)]);
       const blob = await response.blob();
-
-      // Convert blob to File object for isHeic check
-      const file = new File([blob], "image", { type: blob.type });
-
-      // Check if it's actually a HEIC file
-      const isHeicBlob = await isHeic(file);
+      const fileObj = new File([blob], "image", { type: blob.type });
+      const isHeicBlob = await isHeic(fileObj);
 
       if (isHeicBlob) {
-        // Convert HEIC to JPG
         const jpgBlob = await heicTo({
           blob: blob,
           type: "image/jpeg",
-          quality: 1,
+          quality: 0.92,
         });
-
-        // Create object URL for the converted image
         const convertedUrl = URL.createObjectURL(jpgBlob);
-
-        // Cache the converted URL
         heicConversionCache.set(cacheKey, convertedUrl);
-
         return convertedUrl;
       } else {
-        // If not HEIC, cache and return original URL
         heicConversionCache.set(cacheKey, imageUrl);
         return imageUrl;
       }
@@ -100,45 +89,69 @@ export default function Photo({
   };
 
   useEffect(() => {
-    dispatch(
-      getFileEntityUrl({
-        uris: [getFileLinkedUri(file)],
-        entity: version,
-      }),
-    )
-      .then(async (res) => {
-        const originalUrl = res.urls[0].url;
-        const cacheKey = `${file.id}-${version || "default"}`;
+    if (fetchStartedRef.current) {
+      return;
+    }
+    let cancelled = false;
 
-        // Check if the file is HEIC/HEIF and convert if needed
-        if (isHeicFile(file.name)) {
-          try {
-            const convertedUrl = await convertHeicToJpg(originalUrl, cacheKey);
-            setImageSrc(convertedUrl);
-            if (file.metadata?.[Metadata.live_photo]) {
-              loadLivePhoto(file, convertedUrl);
+    const startFetch = () => {
+      if (cancelled || fetchStartedRef.current) {
+        return;
+      }
+      fetchStartedRef.current = true;
+      dispatch(
+        getFileEntityUrl({
+          uris: [getFileLinkedUri(file)],
+          entity: version,
+        }),
+      )
+        .then(async (res) => {
+          if (cancelled || !mountedRef.current) return;
+          const originalUrl = res.urls[0].url;
+          const cacheKey = `${file.id}-${version || "default"}`;
+
+          if (isHeicFile(file.name)) {
+            try {
+              const convertedUrl = await convertHeicToJpg(originalUrl, cacheKey);
+              if (cancelled || !mountedRef.current) return;
+              setImageSrc(convertedUrl);
+              if (file.metadata?.[Metadata.live_photo]) {
+                loadLivePhoto(file, convertedUrl);
+              }
+            } catch (error) {
+              console.error("Failed to convert HEIC image:", error);
+              if (!cancelled && mountedRef.current) {
+                onPhotoLoad({ broken: true });
+              }
             }
-          } catch (error) {
-            console.error("Failed to convert HEIC image:", error);
-            if (mountedRef.current) {
-              onPhotoLoad({
-                broken: true,
-              });
+          } else {
+            setImageSrc(originalUrl);
+            if (file.metadata?.[Metadata.live_photo]) {
+              loadLivePhoto(file, originalUrl);
             }
           }
-        } else {
-          setImageSrc(originalUrl);
-          loadLivePhoto(file, originalUrl);
-        }
-      })
-      .catch((e) => {
-        if (mountedRef.current) {
-          onPhotoLoad({
-            broken: true,
-          });
-        }
-      });
-  }, []);
+        })
+        .catch(() => {
+          if (!cancelled && mountedRef.current) {
+            onPhotoLoad({ broken: true });
+          }
+        });
+    };
+
+    // Prioritize the active photo immediately; defer adjacent preloads so slow uploads aren't saturated.
+    if (isActive) {
+      startFetch();
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const timer = window.setTimeout(startFetch, 600);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [isActive]);
 
   const loadLivePhoto = async (file: FileResponse, imgUrl: string) => {
     if (!file.metadata?.[Metadata.live_photo]) {
@@ -146,15 +159,18 @@ export default function Photo({
     }
 
     try {
-      const fileExtended = await dispatch(
-        getFileInfo(
-          {
-            uri: getFileLinkedUri(file),
-            extended: true,
-          },
-          true,
+      const [LivePhotosKit, fileExtended] = await Promise.all([
+        import("livephotoskit"),
+        dispatch(
+          getFileInfo(
+            {
+              uri: getFileLinkedUri(file),
+              extended: true,
+            },
+            true,
+          ),
         ),
-      );
+      ]);
 
       // find live photo entity
       const livePhotoEntity = fileExtended?.extended_info?.entities?.find(
@@ -235,6 +251,7 @@ export default function Photo({
               id={file?.id ?? "photobox-img"}
               className={`PhotoView__Photo${className ? ` ${className}` : ""}`}
               src={imageSrc}
+              decoding="async"
               draggable={false}
               onLoad={handleImageLoaded}
               onError={handleImageBroken}

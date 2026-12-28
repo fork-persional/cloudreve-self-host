@@ -440,6 +440,8 @@ const GridFile = memo((props: FileBlockProps) => {
                       <ThumbBox
                         loaded={!imageLoading}
                         src={thumbSrc}
+                        loading="lazy"
+                        decoding="async"
                         onLoad={() => setImageLoading(false)}
                         onError={onImgLoadError}
                         {...(isTouch ? {} : hoverProps)}

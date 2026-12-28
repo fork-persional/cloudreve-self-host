@@ -138,6 +138,8 @@ const ListThumbnail = memo(({ file, isSelected, noThumb, showLock }: ListThumbna
               <ThumbSquareImg
                 loaded={!imageLoading}
                 src={thumbSrc}
+                loading="lazy"
+                decoding="async"
                 draggable={false}
                 onLoad={() => setImageLoading(false)}
                 onError={onImgLoadError}

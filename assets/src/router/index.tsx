@@ -3,14 +3,6 @@ import { App } from "../App.tsx";
 import ErrorBoundary from "../component/Common/ErrorBoundary.tsx";
 import HeadlessFrame from "../component/Frame/HeadlessFrame.tsx";
 import { HomeRedirect } from "../component/Pages/HomeRedirect.tsx";
-import Activate from "../component/Pages/Login/Activate.tsx";
-import Authorize from "../component/Pages/Login/Authorize.tsx";
-import Reset from "../component/Pages/Login/Reset.tsx";
-import SessionIntro from "../component/Pages/Login/SessionIntro.tsx";
-import DesktopCallback from "../component/Pages/Login/Signin/DesktopCallback.tsx";
-import MobileCallback from "../component/Pages/Login/Signin/MobileCallback.tsx";
-import SignIn from "../component/Pages/Login/Signin/SignIn.tsx";
-import SignUp from "../component/Pages/Login/Signup.tsx";
 import NoMatch from "../component/Pages/NoMatch.tsx";
 
 export const router = createBrowserRouter([
@@ -26,27 +18,45 @@ export const router = createBrowserRouter([
         children: [
           {
             path: "/session",
-            element: <SessionIntro />,
+            async lazy() {
+              const { default: SessionIntro } = await import("../component/Pages/Login/SessionIntro.tsx");
+              return { Component: SessionIntro };
+            },
             children: [
               {
                 path: "/session",
-                element: <SignIn />,
+                async lazy() {
+                  const { default: SignIn } = await import("../component/Pages/Login/Signin/SignIn.tsx");
+                  return { Component: SignIn };
+                },
               },
               {
                 path: "signup",
-                element: <SignUp />,
+                async lazy() {
+                  const { default: SignUp } = await import("../component/Pages/Login/Signup.tsx");
+                  return { Component: SignUp };
+                },
               },
               {
                 path: "activate",
-                element: <Activate />,
+                async lazy() {
+                  const { default: Activate } = await import("../component/Pages/Login/Activate.tsx");
+                  return { Component: Activate };
+                },
               },
               {
                 path: "reset",
-                element: <Reset />,
+                async lazy() {
+                  const { default: Reset } = await import("../component/Pages/Login/Reset.tsx");
+                  return { Component: Reset };
+                },
               },
               {
                 path: "authorize",
-                element: <Authorize />,
+                async lazy() {
+                  const { default: Authorize } = await import("../component/Pages/Login/Authorize.tsx");
+                  return { Component: Authorize };
+                },
               },
             ],
           },
@@ -62,11 +72,17 @@ export const router = createBrowserRouter([
         children: [
           {
             path: "desktop",
-            element: <DesktopCallback />,
+            async lazy() {
+              const { default: DesktopCallback } = await import("../component/Pages/Login/Signin/DesktopCallback.tsx");
+              return { Component: DesktopCallback };
+            },
           },
           {
             path: "ios",
-            element: <MobileCallback />,
+            async lazy() {
+              const { default: MobileCallback } = await import("../component/Pages/Login/Signin/MobileCallback.tsx");
+              return { Component: MobileCallback };
+            },
           },
         ],
       },

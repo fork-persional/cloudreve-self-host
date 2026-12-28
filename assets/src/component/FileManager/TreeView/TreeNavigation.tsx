@@ -119,7 +119,8 @@ const TreeNavigation = React.memo(
                         />
                       </>
                     )}
-                    {!disableSharedWithMe && (
+                    {/* Single-user personal fork: hide "Shared with me" */}
+                    {false && !disableSharedWithMe && (
                       <TreeFiles level={0} path={defaultSharedWithMePath} key={defaultSharedWithMePath} />
                     )}
                     {!disableTrash && (

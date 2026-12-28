@@ -26,6 +26,11 @@ services:
       - CR_SETTING_DEFAULT_queue_media_meta_worker_num=2
       - CR_SETTING_DEFAULT_queue_io_intense_worker_num=1
       - CR_SETTING_DEFAULT_queue_recycle_worker_num=1
+      - CR_SETTING_DEFAULT_queue_remote_download_worker_num=1
+      - CR_SETTING_DEFAULT_public_resource_maxage=2592000
+      - CR_SETTING_DEFAULT_entity_url_default_ttl=604800
+      - CR_SETTING_DEFAULT_show_app_promotion=0
+      - CR_SETTING_DEFAULT_show_desktop_app_promotion=0
       - CR_STORAGE_POOLS_ENFORCE=true
       - CR_STORAGE_POOLS_ROOT=/cloudreve/uploads
       - CR_STORAGE_POOLS_REGISTRY=/cloudreve/data/storage_pools.json

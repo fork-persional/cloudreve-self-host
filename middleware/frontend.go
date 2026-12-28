@@ -76,7 +76,7 @@ func FrontendFileHandler(dep dependency.Dep) gin.HandlerFunc {
 		if path == "/sw.js" || strings.HasPrefix(path, "/locales/") {
 			c.Header("Cache-Control", "public, no-cache")
 		} else if strings.HasPrefix(path, "/assets/") {
-			c.Header("Cache-Control", "public, max-age=31536000")
+			c.Header("Cache-Control", "public, max-age=31536000, immutable")
 		}
 
 		// 存在的静态文件

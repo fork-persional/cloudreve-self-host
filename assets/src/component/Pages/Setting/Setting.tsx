@@ -44,27 +44,18 @@ const Setting = () => {
   }, []);
 
   const tabs: Tab<SettingPageTab>[] = useMemo(() => {
-    const res = [];
-    res.push(
-      ...[
-        {
-          label: t("application:setting.profile"),
-          value: SettingPageTab.Profile,
-          icon: <PersonOutline />,
-        },
-        {
-          label: t("application:setting.preference"),
-          value: SettingPageTab.Preference,
-          icon: <EditSetting />,
-        },
-        {
-          label: t("application:setting.security"),
-          value: SettingPageTab.Security,
-          icon: <LockClosedOutlined />,
-        },
-      ],
-    );
-    return res;
+    return [
+      {
+        label: t("application:setting.profile"),
+        value: SettingPageTab.Profile,
+        icon: <PersonOutline />,
+      },
+      {
+        label: t("application:setting.preference"),
+        value: SettingPageTab.Preference,
+        icon: <EditSetting />,
+      },
+    ];
   }, [t]);
 
   return (

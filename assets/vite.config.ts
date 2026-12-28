@@ -14,22 +14,47 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: "prompt",
+      registerType: "autoUpdate",
       injectRegister: "auto",
       manifest: false,
       workbox: {
-        globIgnores: [
-          "**/*leaflet*",
-          "**/*mapbox*",
-          "**/*Leaflet*",
-          "**/*Mapbox*",
-          "**/*three*",
-          "**/*ModelCanvas*",
-          "**/*draco*",
-          "**/*basis*",
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
+        // Shell-only precache: avoid downloading 28+ MB of lazy editors/workers (Monaco, Excalidraw, Mermaid, Three, etc.)
+        globPatterns: [
+          "index.html",
+          "assets/index-*.{js,css}",
+          "assets/common-*.js",
+          "assets/react-*.js",
+          "assets/FrameManagerBundle-*.js",
         ],
-        maximumFileSizeToCacheInBytes: 10000000,
+        maximumFileSizeToCacheInBytes: 3000000,
         navigateFallbackDenylist: [/^\/pdfviewer.html/, /^\/api\/(.+)/, /^\/f\/(.+)/, /^\/s\/(.+)/],
+        runtimeCaching: [
+          {
+            urlPattern: /^\/assets\/.+\.(?:js|css|woff2?|png|svg)$/i,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "cloudvault-assets-v1",
+              expiration: {
+                maxEntries: 80,
+                maxAgeSeconds: 60 * 60 * 24 * 30,
+              },
+            },
+          },
+          {
+            urlPattern: /^\/static\/.+\.(?:ico|png|svg|webp)$/i,
+            handler: "StaleWhileRevalidate",
+            options: {
+              cacheName: "cloudvault-static-v1",
+              expiration: {
+                maxEntries: 40,
+                maxAgeSeconds: 60 * 60 * 24 * 30,
+              },
+            },
+          },
+        ],
       },
       devOptions: {
         enabled: true,

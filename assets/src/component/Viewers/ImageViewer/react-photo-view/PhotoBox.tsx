@@ -490,6 +490,7 @@ export default function PhotoBox({
             version={version}
             loaded={loaded}
             broken={broken}
+            isActive={isActive}
             {...attrs}
             onPhotoLoad={handlePhotoLoad}
             loadingElement={loadingElement}

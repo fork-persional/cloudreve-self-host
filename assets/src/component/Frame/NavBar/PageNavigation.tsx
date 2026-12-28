@@ -8,7 +8,6 @@ import { GroupPermission } from "../../../api/user.ts";
 import { useAppSelector } from "../../../redux/hooks.ts";
 import SessionManager from "../../../session";
 import { GroupBS } from "../../../session/utils.ts";
-import ProDialog from "../../Admin/Common/ProDialog.tsx";
 import BoxMultiple from "../../Icons/BoxMultiple.tsx";
 import BoxMultipleFilled from "../../Icons/BoxMultipleFilled.tsx";
 import CloudDownload from "../../Icons/CloudDownload.tsx";
@@ -89,36 +88,15 @@ export const SideNavItemComponent = ({ item }: { item: NavigationItem }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const theme = useTheme();
-  const [proOpen, setProOpen] = useState(false);
   const active = useMemo(() => {
     return location.pathname == item.path || location.pathname.startsWith(item.path + "/");
   }, [location.pathname, item.path]);
   return (
     <>
-      {item.pro && <ProDialog open={proOpen} onClose={() => setProOpen(false)} />}
       <SideNavItem
         key={item.label}
-        onClick={() =>
-          item.pro ? setProOpen(true) : item.iconifyName ? window.open(item.path, "_blank") : navigate(item.path)
-        }
-        label={
-          item.pro ? (
-            <Box sx={{ display: "flex", alignItems: "center" }}>
-              {t(item.label)}
-              <ProChip
-                sx={{
-                  height: "16px",
-                  fontSize: (t) => t.typography.caption.fontSize,
-                }}
-                label="Pro"
-                color="primary"
-                size="small"
-              />
-            </Box>
-          ) : (
-            t(item.label)
-          )
-        }
+        onClick={() => (item.iconifyName ? window.open(item.path, "_blank") : navigate(item.path))}
+        label={t(item.label)}
         active={active}
         icon={
           !item.icon ? (
@@ -173,21 +151,6 @@ AdminNavigationItems = [
     path: "/admin/policy",
   },
   {
-    label: "dashboard:nav.nodes",
-    icon: [ServerFilled, Server],
-    path: "/admin/node",
-  },
-  {
-    label: "dashboard:nav.groups",
-    icon: [PeopleFilled, People],
-    path: "/admin/group",
-  },
-  {
-    label: "dashboard:nav.users",
-    icon: [Person, PersonOutlined],
-    path: "/admin/user",
-  },
-  {
     label: "dashboard:nav.files",
     icon: [Folder, FolderOutlined],
     path: "/admin/file",
@@ -206,29 +169,6 @@ AdminNavigationItems = [
     label: "dashboard:nav.tasks",
     icon: [CubeSyncFilled, CubeSync],
     path: "/admin/task",
-  },
-  {
-    label: "dashboard:vas.orders",
-    icon: [PaymentFilled, Payment],
-    path: "/admin/payment",
-    pro: true,
-  },
-  {
-    label: "dashboard:nav.events",
-    icon: [SendLoggingFilled, SendLogging],
-    path: "/admin/event",
-    pro: true,
-  },
-  {
-    label: "dashboard:nav.abuseReport",
-    icon: [Warning, WarningOutlined],
-    path: "/admin/abuse",
-    pro: true,
-  },
-  {
-    label: "dashboard:nav.oauthClients",
-    icon: [ShieldLockFilled, ShieldLock],
-    path: "/admin/oauth",
   },
 ];
 
@@ -276,9 +216,7 @@ const PageNavigation = () => {
             {NavigationItems.map((item) => (
               <SideNavItemComponent key={item.label} item={item} />
             ))}
-            {connectEnabled && <SideNavItemComponent item={ConnectNavigationItem} />}
             <SideNavItemComponent item={TaskNavigationItem} />
-            {remoteDownloadEnabled && <SideNavItemComponent item={RemoteDownloadNavigationItem} />}
           </>
         </Box>
       )}

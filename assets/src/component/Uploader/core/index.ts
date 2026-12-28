@@ -36,6 +36,7 @@ export interface Option {
   onToast: (type: MessageColor, msg: string) => void;
   onPoolEmpty?: () => void;
   onProactiveFileAdded?: (uploaders: Base[]) => void;
+  onRawFilesDropped?: (files: File[]) => void;
 }
 
 export enum SelectType {
@@ -161,6 +162,53 @@ export default class UploadManager {
     }
   }
 
+  // 选择文件 (returns raw files for batch staging dialog without creating uploader tasks yet)
+  public pickFiles = (type = SelectType.File): Promise<File[]> => {
+    return new Promise<File[]>((resolve, reject) => {
+      if (this.policy == undefined) {
+        this.logger.warn(`Calling file selector while no policy is set`);
+        reject(new UploaderError(UploaderErrorName.NoPolicySelected, "No policy selected."));
+        return;
+      }
+
+      const handleChange = (ev: Event) => {
+        const target = ev.target as HTMLInputElement;
+        if (!target || !target.files || target.files.length === 0) {
+          resolve([]);
+          return;
+        }
+        resolve(Array.from(target.files));
+      };
+
+      this.fileInput.onchange = handleChange;
+      this.directoryInput.onchange = handleChange;
+      this.fileInput.value = "";
+      this.directoryInput.value = "";
+      type == SelectType.File ? this.fileInput.click() : this.directoryInput.click();
+    });
+  };
+
+  // Create uploader instances for a confirmed batch pointing at a single chosen destination
+  public createUploaders = (items: { file: File; name: string }[], dst: string): Base[] => {
+    if (this.policy == undefined) {
+      this.logger.warn(`Creating uploaders while no policy is set`);
+      throw new UploaderError(UploaderErrorName.NoPolicySelected, "No policy selected.");
+    }
+    return items.map((item): Base => {
+      return this.dispatchUploader({
+        type: TaskType.file,
+        policy: this.policy as StoragePolicy,
+        dst: getDirectoryUploadDst(dst, item.file),
+        file: item.file,
+        size: item.file.size,
+        overwrite: this.overwrite,
+        name: item.name,
+        chunkProgress: [],
+        resumed: false,
+      });
+    });
+  };
+
   // 选择文件
   public select = (dst: string, type = SelectType.File): Promise<Base[]> => {
     return new Promise<Base[]>((resolve, reject) => {
@@ -282,6 +330,10 @@ export default class UploadManager {
         return;
       }
       const items = await getAllFileEntries(e.dataTransfer!.items);
+      if (this.o.onRawFilesDropped) {
+        this.o.onRawFilesDropped(items);
+        return;
+      }
       const uploaders = await new Promise<Base[]>((resolve, reject) =>
         this.addFiles(items, this.currentPath as string, resolve, reject),
       );

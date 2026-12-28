@@ -10,10 +10,12 @@ import {
   setUploadRawFiles,
 } from "../../redux/globalStateSlice.ts";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks.ts";
+import { selectPath } from "../../redux/thunks/dialog.ts";
 import { refreshFileList, updateUserCapacity } from "../../redux/thunks/filemanager.ts";
 import SessionManager, { UserSettings } from "../../session";
 import useActionDisplayOpt from "../FileManager/ContextMenu/useActionDisplayOpt.ts";
 import { FileManagerIndex } from "../FileManager/FileManager.tsx";
+import BatchUploadSessionDialog, { BatchUploadItem } from "./BatchUploadSessionDialog.tsx";
 import UploadManager, { SelectType } from "./core";
 import { UploaderError } from "./core/errors";
 import Base, { Status } from "./core/uploader/base.ts";
@@ -24,8 +26,16 @@ import TaskList from "./Popup/TaskList.tsx";
 let totalProgressCollector: NodeJS.Timeout | null = null;
 let lastProgressStart = -1;
 let dragCounter = 0;
+let batchItemSeq = 0;
 
 const defaultClipboardImageName = "image.png";
+
+const buildBatchItemKey = (file: File, name: string) => {
+  const rel = (file as File & { webkitRelativePath?: string; fsPath?: string }).webkitRelativePath ||
+    (file as File & { fsPath?: string }).fsPath ||
+    "";
+  return `${rel}|${name}|${file.size}|${file.lastModified}`;
+};
 
 const Uploader = () => {
   const { t } = useTranslation();
@@ -33,6 +43,11 @@ const Uploader = () => {
   const { enqueueSnackbar } = useSnackbar();
   const [uploaders, setUploaders] = useState<Base[]>([]);
   const [dropBgOpen, setDropBgOpen] = useState(false);
+  const [pendingBatch, setPendingBatch] = useState<BatchUploadItem[]>([]);
+  const [batchOpen, setBatchOpen] = useState(false);
+  const [batchDst, setBatchDst] = useState("");
+  const batchOpenRef = useRef(false);
+  const stageFilesRef = useRef<(files: File[], dst?: string, getName?: (f: File) => string) => void>(() => {});
 
   const uploadEnabled = useRef<boolean>(false);
 
@@ -108,6 +123,9 @@ const Uploader = () => {
         return true;
       },
       onProactiveFileAdded: taskAdded(),
+      onRawFilesDropped: (files) => {
+        stageFilesRef.current(files);
+      },
       onPoolEmpty: () => {
         setTimeout(() => {
           dispatch(refreshFileList(0));
@@ -134,21 +152,6 @@ const Uploader = () => {
     [enqueueSnackbar, t],
   );
 
-  const selectFile = useCallback(
-    (path: string, type = SelectType.File, original?: Base) => {
-      dispatch(openUploadTaskList());
-
-      // eslint-disable-next-line no-unreachable
-      uploadManager
-        .select(path, type)
-        .then(taskAdded(original))
-        .catch((e) => {
-          handleUploaderError(e);
-        });
-    },
-    [uploadManager, taskAdded, handleUploaderError, dispatch],
-  );
-
   const getClipboardFileName = useCallback(
     (f: File) => {
       if (f.type.startsWith("image") && f.name == defaultClipboardImageName) {
@@ -161,23 +164,134 @@ const Uploader = () => {
     [t],
   );
 
-  const addRawFiles = useCallback(
-    (files: File[]) => {
-      uploadManager.addRawFiles(files, getClipboardFileName).catch((e) => {
+  const stageFiles = useCallback(
+    (files: File[], dst?: string, getName?: (f: File) => string) => {
+      if (!files || files.length === 0) {
+        return;
+      }
+      setPendingBatch((prev) => {
+        const seen = new Set(prev.map((item) => item.id));
+        const next = [...prev];
+        files.forEach((file) => {
+          const name = getName ? getName(file) : file.name;
+          const baseKey = buildBatchItemKey(file, name);
+          if (!seen.has(baseKey)) {
+            seen.add(baseKey);
+            next.push({ id: `${baseKey}#${++batchItemSeq}`, file, name });
+          }
+        });
+        return next;
+      });
+      if (!batchOpenRef.current) {
+        setBatchDst(dst || path || "");
+      }
+      batchOpenRef.current = true;
+      setBatchOpen(true);
+    },
+    [path],
+  );
+
+  useEffect(() => {
+    stageFilesRef.current = stageFiles;
+  }, [stageFiles]);
+
+  const selectFile = useCallback(
+    (dst: string, type = SelectType.File, original?: Base) => {
+      // Single-task retry/resume must match the original task directly.
+      if (original !== undefined) {
+        dispatch(openUploadTaskList());
+        uploadManager
+          .select(dst, type)
+          .then(taskAdded(original))
+          .catch((e) => {
+            handleUploaderError(e);
+          });
+        return;
+      }
+
+      uploadManager
+        .pickFiles(type)
+        .then((files) => {
+          stageFiles(files, dst);
+        })
+        .catch((e) => {
+          handleUploaderError(e);
+        });
+    },
+    [uploadManager, taskAdded, handleUploaderError, dispatch, stageFiles],
+  );
+
+  const handleAddMoreToBatch = useCallback(() => {
+    uploadManager
+      .pickFiles(SelectType.File)
+      .then((files) => {
+        stageFiles(files, batchDst);
+      })
+      .catch((e) => {
         handleUploaderError(e);
       });
+  }, [uploadManager, stageFiles, batchDst, handleUploaderError]);
+
+  const handleChangeBatchDestination = useCallback(() => {
+    dispatch(selectPath("saveTo", batchDst || path || undefined))
+      .then((selected) => {
+        if (selected) {
+          setBatchDst(selected);
+        }
+      })
+      .catch(() => {
+        // User cancelled destination picker; keep existing destination and staged files intact.
+      });
+  }, [dispatch, batchDst, path]);
+
+  const handleRemoveBatchItem = useCallback((id: string) => {
+    setPendingBatch((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const handleCancelBatch = useCallback(() => {
+    batchOpenRef.current = false;
+    setBatchOpen(false);
+    setPendingBatch([]);
+  }, []);
+
+  const handleConfirmBatch = useCallback(() => {
+    if (pendingBatch.length === 0) {
+      return;
+    }
+    const targetDst = batchDst || path || "";
+    try {
+      const created = uploadManager.createUploaders(
+        pendingBatch.map(({ file, name }) => ({ file, name })),
+        targetDst,
+      );
+      batchOpenRef.current = false;
+      setBatchOpen(false);
+      setPendingBatch([]);
+      taskAdded()(created);
+    } catch (e) {
+      handleUploaderError(e);
+    }
+  }, [pendingBatch, batchDst, path, uploadManager, taskAdded, handleUploaderError]);
+
+  const addRawFiles = useCallback(
+    (files: File[]) => {
+      stageFiles(files, path, getClipboardFileName);
     },
-    [uploadManager, taskAdded, handleUploaderError, dispatch, getClipboardFileName],
+    [stageFiles, path, getClipboardFileName],
   );
 
   useEffect(() => {
     if (uploadRawFiles && uploadRawFiles.length > 0) {
-      uploadManager.addRawFiles(uploadRawFiles, getClipboardFileName, uploadRawPromiseId).catch((e) => {
-        handleUploaderError(e);
-      });
+      if (uploadRawPromiseId && uploadRawPromiseId.length > 0) {
+        uploadManager.addRawFiles(uploadRawFiles, getClipboardFileName, uploadRawPromiseId).catch((e) => {
+          handleUploaderError(e);
+        });
+      } else {
+        stageFiles(uploadRawFiles, path, getClipboardFileName);
+      }
       dispatch(setUploadRawFiles({ files: [], promiseId: [] }));
     }
-  }, [uploadRawFiles, uploadRawPromiseId, handleUploaderError, uploadManager]);
+  }, [uploadRawFiles, uploadRawPromiseId, handleUploaderError, uploadManager, stageFiles, path, getClipboardFileName]);
 
   useEffect(() => {
     const unfinished = uploadManager.resumeTasks();
@@ -263,6 +377,16 @@ const Uploader = () => {
     <>
       <PasteUploadDialog onFilePasted={addRawFiles} />
       <DropFileBackground open={dropBgOpen} />
+      <BatchUploadSessionDialog
+        open={batchOpen}
+        items={pendingBatch}
+        destination={batchDst || path || ""}
+        onChangeDestination={handleChangeBatchDestination}
+        onAddMore={handleAddMoreToBatch}
+        onRemoveItem={handleRemoveBatchItem}
+        onCancel={handleCancelBatch}
+        onConfirm={handleConfirmBatch}
+      />
       <TaskList
         progress={totalProgress}
         uploadManager={uploadManager}
